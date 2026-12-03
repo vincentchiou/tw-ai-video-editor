@@ -46,8 +46,8 @@ description: >-
 
 ## 3. 六階段高速語意精剪管線 (6-Stage Pipeline)
 
-### Stage 0：環境偵測與前導暖場掃描（長片必做）
-1. 檢查 GPU / `h264_nvenc` / `libx264`、`faster_whisper` / `whisper` 及 `ffprobe` 原始解析度、FPS、音訊採樣率。
+### Stage 0：環境快取探測與前導暖場掃描（長片必做）
+1. **Setup 環境快取（`pstack` 原則）**：優先執行 `python "<skill_dir>/scripts/check_env.py" --out "work/env_profile.json"`，直接讀取快取之編碼器（`h264_nvenc`/`libx264`）、ASR 引擎、TTS 與繁中字型，避免每次重複探測。
 2. 若為研習／直播錄影，抽取前 30–50 分鐘 16kHz 單聲道音軌快速定位**「主持人正式開場」**與**「結尾道別」**秒數，裁除暖場歌曲與試音。
 
 ### Stage 1：裁切開頭結尾 ＋ 響度標準化 (`-14 LUFS`)

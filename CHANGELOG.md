@@ -7,6 +7,7 @@
 ## [v3.0.0] - 2026-12-03
 
 ### Added & Upgraded（借鏡 `ai-jian-koubo`、`coleam00/edit-video`、`fluxo-de-edicao` 與 SpaceX `pstack` 工程哲學）
+- **Setup 環境快取腳本 (`scripts/check_env.py`)**：對齊 `cursor/plugins/pstack` Setup 機制，一鍵探測並快取 `h264_nvenc`、`faster_whisper`、`edge-tts` 與繁中字型至 `work/env_profile.json`，免去重複探測。
 - **確定性驗證閘門 (`scripts/verify_srt_and_video.py`)**：實作不可繞過的自動化檢查腳本，自動驗證 UTF-8 無 BOM、OpenCC `s2twp` 繁簡一致性、`glossary_tw.json` 黑名單錯字與 `ffprobe` 音畫串流規格（失敗回傳非 0）。
 - **糾正即代碼永久詞庫 (`references/glossary_tw.json`)**：固化講者人名（如 `邱文盛`、`鄭之婷`、`林宏哲`）與科技詞彙（如 `micro:bit`、`貓咪杯`），杜絕重複犯錯。
 - **Stage 2B AI 語意精剪（去重複句＋去贅字）**：突破過去僅靠 `silencedetect` 無法剪除「重複講錯句、吃螺絲、口癖贅字」的限制，新增詞級逐字稿語意標記與 `cut_plan.json` 刪除計畫。
