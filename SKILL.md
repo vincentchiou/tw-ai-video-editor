@@ -1,12 +1,13 @@
 ---
 name: tw-ai-video-editor
-version: 2.0.0
-description: 台灣繁體中文 AI 自動影片剪輯管線技能（Taiwanese Traditional Chinese AI Auto Video Editing Pipeline）。當使用者需要進行研習錄影剪輯、口播長片自動去氣口／剪冷場、省略開頭暖場歌曲／彩排、多講者主題分段拆條、台灣口音與中英夾雜語音辨識（Breeze-ASR-25 / Faster-Whisper + OpenCC s2twp）、人名專有名詞校對、或自動上繁體中文字幕與縫合片頭／片尾時使用。
+version: 3.0.0
+description: >-
+  台灣繁體中文 AI 自動影片剪輯管線技能（Taiwanese Traditional Chinese AI Auto Video Editing Pipeline）。當使用者需要進行研習錄影剪輯、口播長片自動去氣口／剪冷場、AI 語意精剪（自動刪除重複講錯句與贅字口癖）、波形最低谷精準下刀、省略開頭暖場歌曲／彩排、多講者主題分段拆條、台灣口音與中英夾雜語音辨識（Breeze-ASR-25 / Faster-Whisper + OpenCC s2twp）、人名專有名詞校對、或自動上繁體中文字幕與縫合片頭／片尾時使用。
 ---
 
-# 🎬 TW-AI-Video-Editor v2.0：繁體中文 AI 自動影片剪輯高效管線
+# 🎬 TW-AI-Video-Editor v3.0：台灣繁體中文 AI 語意精剪與高效自動化管線
 
-本技能專為**台灣繁體中文（含台灣口音與中英夾雜）**之研習錄影、教學課程、訪談與口播長片設計，融合實戰效能優化與防錯鐵律，將冗長原始錄影透過六階段高速自動化管線，產出節奏緊湊、零簡體殘留、零人名錯字且可自動拆分為多講者獨立影片的成品。
+本技能專為**台灣繁體中文（含台灣口音與中英夾雜）**之研習錄影、教學課程、訪談與口播長片設計。v3.0 融合了開源社群頂尖剪輯 Skill（`ai-jian-koubo` 語意精剪、`coleam00/edit-video` 嚴格三件式驗收、`fluxo-de-edicao` 包裝思維）與實戰效能鐵律，不僅去氣口，更能**精準剪除重複句、吃螺絲與冗餘贅句**，並於音訊波形最低谷下刀，產出零爆音、零簡體殘留、節奏極致緊湊的成品。
 
 ---
 
@@ -14,11 +15,12 @@ description: 台灣繁體中文 AI 自動影片剪輯管線技能（Taiwanese Tr
 
 當使用者提出以下任何需求時，應自動載入本技能：
 - 「自動剪輯影片」、「去氣口」、「剪掉靜音／冷場」
+- 「剪掉重複的句子／講錯重講／贅字／口癖」
 - 「省略前面暖場歌曲／試音」、「把幾位老師的主題切開」
 - 「幫影片上繁體中文字幕」、「產出逐字稿／SRT」
 - 「把長影片剪成精華片段／Shorts／Reels」
 - 「把片頭、主片、片尾自動接起來」
-- 提及 `auto-editor`、`Breeze-ASR-25`、`Faster-Whisper`、`OpenCC`、`FunClip`、`kinocut` 等關鍵詞。
+- 提及 `auto-editor`、`Breeze-ASR-25`、`Faster-Whisper`、`OpenCC`、`ai-jian-koubo`、`edit-video` 等關鍵詞。
 
 ---
 
@@ -26,69 +28,72 @@ description: 台灣繁體中文 AI 自動影片剪輯管線技能（Taiwanese Tr
 
 1. **Windows 中文路徑隔離鐵律（防 `Illegal byte sequence`）**：
    - FFmpeg / FFprobe 在 Windows CLI 處理含中文或空白的路徑容易出錯。
-   - **所有運算一律在純英文 `work/` 相對路徑下執行**（例如 `work/01_norm.mp4`、`work/03_sub_tw.srt`、`work/intro.mp4`）；對 `source/` 讀取可使用 Python `GetShortPathNameW` 或 `os.chdir(BASE)`；最終完成後再透過 Python `shutil.copy2()` 複製並重新命名為 `output/` 內的繁體中文檔名。
-2. **減少重複編碼（GPU NVENC 優先）**：
-   - 偵測到 NVIDIA GPU 時，一律使用 `-c:v h264_nvenc -preset p4 -cq 20 -pix_fmt yuv420p`（速度可達 15x～24x），嚴禁對數小時長片使用 CPU `libx264` 慢速重編碼。
-   - **避免無謂重編碼**：先產出無字幕的去氣口純淨底片 `work/02_jumpcut.mp4`，確認字稿與人名無誤後，再**一次性**完成硬燒字幕與縫合。
-3. **去氣口避坑規範（`silencedetect` 分塊法）**：
-   - `auto-editor` 搭配 `h264_nvenc` 在部分版本會發生 B-frame PTS/DTS 寫入錯誤；且新版 FFmpeg (9.0+) 已移除 `-filter_complex_script`。
-   - **推薦高效替代方案**：使用 `ffmpeg -af silencedetect=noise=-34dB:d=0.65` 數秒內掃出靜音段 ➔ Python 反轉並保留 `0.15s` 緩衝 ➔ 每 40 段為一組，以 `-ss/-to -copyts` 搭配 `-filter_complex "[0:v]select='...',setpts=N/FPS/TB[outv];[0:a]aselect='...',asetpts=N/SR/TB[outa]"` + `h264_nvenc` 分塊渲染後 `-c copy` 無損合併。
-4. **繁體中文校準與防豆腐字規範**：
-   - 無論使用 `Breeze-ASR-25`、`Faster-Whisper` 或 `Whisper`，輸出**必須**經過 `OpenCC (s2twp)` 轉為台灣正體與慣用詞。
-   - **先校對後燒錄**：從逐字稿中主動掃描講者姓名、單位與專有名詞（如 `micro:bit`、`Claude`、`OSEP`、`貓咪杯`）並修正同音錯字，**確認無誤後才執行硬字幕燒錄**，避免長片返工重燒。
-   - 字幕檔一律 UTF-8（無 BOM），FFmpeg `subtitles` 濾鏡必須指定 `charenc=UTF-8` 與台灣繁體字型（如 `Microsoft JhengHei`、`Noto Sans TC`）。
+   - **所有運算一律在純英文 `work/` 相對路徑下執行**（例如 `work/01_norm.mp4`、`work/03_sub_tw.srt`、`work/intro.mp4`）；對 `source/` 讀取可使用 Python `GetShortPathNameW` 或先複製至 `work/`；最終完成後再透過 Python `shutil.copy2()` 複製並重新命名為 **`output/<專案資料夾>/`** 內的繁體中文檔名。
+2. **減少重複編碼（GPU NVENC 優先，無 GPU 則 fast x264）**：
+   - 偵測到 NVIDIA GPU 可用時，優先使用 `-c:v h264_nvenc -preset p4 -cq 20 -pix_fmt yuv420p`；若本機無 CUDA/NVENC，則使用 `libx264 -preset fast -crf 18 -pix_fmt yuv420p`。
+   - **避免無謂重編碼**：先產出無字幕的精剪純淨底片 `work/02_roughcut.mp4`，確認刪除清單與人名無誤後，再**一次性**完成硬燒字幕與縫合。
+3. **「AI 定剪哪句，程式定切在哪」（波形最低谷下刀鐵律）**：
+   - 嚴禁直接拿 ASR 的粗糙時間戳硬切（易切斷氣音或產生爆音）。
+   - **雙層精切規範**：先由 LLM 依據詞級逐字稿標記「要刪除的重複句與贅句區間」，再由程式在目標切點前後 `±0.25s` 視窗內掃描**音訊波形振幅最低谷（最安靜處）**下刀，並於切點加上 `15ms–30ms` 極短音訊淡化，確保語氣銜接自然不吃字。
+4. **去氣口避坑規範（`silencedetect` 分塊法）**：
+   - 使用 `ffmpeg -af silencedetect=noise=-34dB:d=0.65` 掃出靜音段 ➔ 保留 `0.15s` 呼吸緩衝 ➔ 每 40 段為一組分塊渲染後 `-c copy` 無損合併（避開 `auto-editor` B-frame PTS/DTS 錯誤與 FFmpeg 9.0+ 移除 `-filter_complex_script` 之問題）。
+5. **繁體中文校準與防豆腐字規範**：
+   - ASR 輸出**必須**經過 `OpenCC (s2twp)` 轉為台灣正體與慣用詞，**轉錄時需保留口癖與重複詞**（供 Stage 2B 語意精剪使用），最終字幕再濾除已切除片段。
+   - **先校對後燒錄**：主動掃描講者姓名、單位與專有名詞（如 `micro:bit`、`Claude`、`OSEP`、`貓咪杯`）修正同音錯字後再燒錄。
+   - 字幕檔一律 UTF-8（無 BOM），FFmpeg `subtitles` 濾鏡指定 `charenc=UTF-8` 與台灣繁體字型（`Microsoft JhengHei`、`Noto Sans TC`）。
 
 ---
 
-## 3. 六階段高速自動化剪輯管線 (6-Stage Pipeline)
+## 3. 六階段高速語意精剪管線 (6-Stage Pipeline)
 
 ### Stage 0：環境偵測與前導暖場掃描（長片必做）
-1. **探測硬體與素材**：檢查 `nvidia-smi`、`h264_nvenc`、`faster_whisper`（優先，比原版 `whisper` 快 4～5 倍）或 `whisper`，並以 `ffprobe` 取得原始解析度、FPS、音訊採樣率。
-2. **暖場歌曲／彩排定位**：研習或直播錄影常提早 20～40 分鐘開錄並播放音樂或試音。先抽取前 30～50 分鐘 16kHz 單聲道 WAV（約 4 秒），以 CUDA 跑 `small` 模型快速掃描，精準鎖定**「主持人正式開場問候」**與**「結尾道別結束」**之秒數。
+1. 檢查 GPU / `h264_nvenc` / `libx264`、`faster_whisper` / `whisper` 及 `ffprobe` 原始解析度、FPS、音訊採樣率。
+2. 若為研習／直播錄影，抽取前 30–50 分鐘 16kHz 單聲道音軌快速定位**「主持人正式開場」**與**「結尾道別」**秒數，裁除暖場歌曲與試音。
 
 ### Stage 1：裁切開頭結尾 ＋ 響度標準化 (`-14 LUFS`)
-直接裁除暖場歌曲與結尾空白，並將人聲音量標準化（避免不同講者音量落差）：
 ```bash
-ffmpeg -y -ss <start_sec> -to <end_sec> -i "<short_src_path>" \
+ffmpeg -y -ss <start_sec> -to <end_sec> -i "work/src.mp4" \
   -af "loudnorm=I=-14:TP=-1.5:LRA=11" \
-  -c:v h264_nvenc -preset p4 -cq 21 -pix_fmt yuv420p \
+  -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
   -c:a aac -b:a 192k -ar 48000 -ac 2 "work/01_trimmed_norm.mp4"
 ```
+*(若偵測到支援 CUDA NVENC，將 `-c:v libx264` 替換為 `-c:v h264_nvenc -preset p4 -cq 21`)*
 
-### Stage 2：靜音偵測與分塊 GPU 去氣口
-1. 執行 `ffmpeg -i work/01_trimmed_norm.mp4 -vn -af "silencedetect=noise=-34dB:d=0.65" -f null -` 取得靜音區間。
-2. 反轉計算保留之說話區間（前後各加 `0.15s` margin，相鄰 `< 0.2s` 合併）。
-3. 每 40 段一組用 `select`/`aselect` + `-copyts` + `h264_nvenc` 渲染成 `work/chunks/chunk_XXX.mp4`，最後 `-f concat -c copy` 合併為 `work/02_jumpcut.mp4`。
+### Stage 2：雙軌精剪（2A 靜音去氣口 ＋ 2B AI 語意去重複與贅句）
+1. **Stage 2A｜聲學去氣口**：用 `silencedetect=noise=-34dB:d=0.65` 掃描靜音，反轉保留說話段（前後各留 `0.15s` margin）。
+2. **Stage 2B｜語意精剪（去重複句 & 贅字口癖）**：
+   - 先產出帶詞級時間碼之原始逐字稿（完整保留「嗯、啊、那個」與重複講錯的句子）。
+   - 由 AI 語意審查標記以下三類可刪區間，產出 **Cut Decision List (`work/cut_plan.json`)**：
+     - **重說／吃螺絲 (Repetition)**：同一句話卡詞或重講兩次以上 ➔ **自動刪除前面講壞／重複的段落，只保留最後講順的版本**。
+     - **贅字與口癖 (Fillers)**：獨立停頓中無意義的「嗯、啊、那個、就是說、對對對」。
+     - **無效廢話 (Fluff)**：設備測試雜音或純場外寒暄。
+   - **波形最低谷對齊**：程式在每一個待切時間點前後 `±0.25s` 尋找音訊能量最低谷下刀，避免劈斷字尾。
+   - **人機協同防誤刪（推薦）**：長片精剪前先輸出 `work/02_cut_preview.md`（以刪除線列出擬刪句與時間碼），確認無誤後再執行實體分塊渲染為 `work/02_roughcut.mp4`。
 
 ### Stage 3：台灣繁體中文語音辨識 (ASR) ＋ OpenCC ＋ 人名校對
-1. **抽取 16kHz 音軌** `work/02_jumpcut.wav`。
-2. **執行 ASR**（依序優先：`Breeze-ASR-25` ➔ `faster-whisper (medium/large-v3, fp16)` ➔ `openai-whisper (medium)`），設定繁中領域 `initial_prompt`。
-3. **強制 `OpenCC ('s2twp')` 轉換** + 領域專有名詞字典校正，輸出 `work/03_sub_tw.srt` 與帶時間碼之 `work/03_transcript_tw.txt`。
-4. **人名／專有名詞複核**：若為多講者活動，先檢視開場與轉場段落確認講者姓名（避免同音誤植）再進入燒錄。
+1. 從精剪後的 `work/02_roughcut.mp4` 抽取 16kHz 音軌重新對齊時間軸（或依 Cut List 映射時間碼）。
+2. 執行 ASR（`Breeze-ASR-25` ➔ `faster-whisper` ➔ `openai-whisper`）＋ `OpenCC ('s2twp')` ＋ 專有名詞字典校正，輸出 `work/03_sub_tw.srt` 與 `work/03_transcript_tw.txt`。
+3. 複核講者人名與專有名詞，確認 100% 無簡體與錯字。
 
-### Stage 4：多講者主題切分 ＋ LLM 精華拆條
-讀取 `work/03_transcript_tw.txt`：
-1. **多講者／多主題自動分段**：搜尋轉場關鍵詞（「交給」、「接下來」、「謝謝…老師」、「第二個部分」），精準定位每位講者起訖時間碼。
-2. **精華短片挑段**：選出 30～90 秒高張力金句或實操片段時間碼。
-3. **產出章節索引與摘要**：提供可直接貼上 YouTube 資訊欄的時間軸章節。
+### Stage 4：多講者主題切分 ＋ 9:16 精華 Shorts 拆條
+1. 從 `work/03_transcript_tw.txt` 定位講者轉換與主題轉場，拆出獨立講者影片。
+2. 挑選 45–58 秒高張力金句片段，可製作成 `1080x1920 (9:16)` 直式品牌包裝 Shorts（保留中央 16:9 簡報與硬字幕，上下加上主題大字、講者公仔金句卡並避開底部 UI 遮擋區）。
 
-### Stage 5：繁中字幕硬燒 ＋ 多段切分 ＋ 片頭／片尾縫合輸出
-1. **一次性硬燒繁中字幕**（使用純英文相對路徑避免跳脫錯誤）：
-   ```bash
-   ffmpeg -y -i work/02_jumpcut.mp4 \
-     -vf "subtitles=work/03_sub_tw.srt:charenc=UTF-8:force_style='FontName=Microsoft JhengHei,FontSize=20,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,MarginV=24'" \
-     -c:v h264_nvenc -preset p4 -cq 21 -pix_fmt yuv420p -c:a copy work/04_full_subtitled.mp4
-   ```
-2. **切分多講者獨立影片與精華短片**：從 `work/04_full_subtitled.mp4` 以 `-ss/-to` 搭配 `h264_nvenc`（確保每支第一幀完整無黑屏）切出各講者主題與精華短片。
-3. **片頭／片尾縫合（若存在）**：將 `intro.mp4`、主片、`outro.mp4` 統一縮放為 `1920x1080`、`yuv420p`、`48000Hz` 立體聲後 `concat` 輸出。
-4. **安全搬移至 `output/`**：透過 Python `shutil.copy2()` 輸出完整繁體中文檔名之 `.mp4`、`.srt` 與 `.txt`。
+### Stage 5：繁中字幕硬燒 ＋ 片頭／章節卡／片尾縫合 ＋ 專案歸檔
+1. **一次性硬燒繁中字幕**（純英文相對路徑 `work/`）。
+2. **無損串接縫合**：對接 `intro-outro-master` 產出之 `work/intro.mp4`、`work/chapter_*.mp4`、`work/outro.mp4`（統一 `1920x1080`、FPS、時間基準與 `48000 Hz` 立體聲 AAC）後 `-c copy` 縫合。
+3. **專案資料夾歸檔**：透過 Python `shutil.copy2()` 存放至 **`output/<專案資料夾>/`**。
 
 ---
 
-## 4. 交付前品質檢核清單 (QA Checklist)
+## 4. 三件式交付前品質檢核與確定性閘門 (3-Artifact QA & Verification Gate)
 
-- [ ] **去暖場與去氣口**：開頭無暖場歌曲或試音殘留，結尾乾脆，氣口銜接自然不吃字。
-- [ ] **繁中與人名**：全片 `.srt` 與硬字幕無簡體字殘留，講者姓名、單位與英文專有名詞 100% 正確。
-- [ ] **字型渲染**：硬燒字幕無缺字、無豆腐塊，黑邊白字在 16:9 與手機螢幕皆清晰可讀。
-- [ ] **分段完整性**：多講者主題各自獨立成檔且開頭第一幀畫面正常、音畫同步。
-- [ ] **原始檔案保護**：`source/` 完全未改動，所有成品皆安全存放於 `output/`。
+> **確定性閘門鐵律（Lint > Prose）**：不准只靠口頭勾選檢查清單，交付前**必須**執行確定性驗證腳本，回傳非 0 即退回修正，禁止進入下一階段：
+> ```bash
+> python "<skill_dir>/scripts/verify_srt_and_video.py" --srt "work/03_sub_tw.srt" --video "output/<專案資料夾>/成品.mp4"
+> ```
+
+每次精剪交付前，必須檢核並可提供以下三項證據：
+1. **逐字對比報告 (`cut_report.md`)**：列出已刪除的重複句／贅字與時間碼（刪除線標記），確認語意連貫不跳針。
+2. **確定性腳本與串流檢核 (`verify_srt_and_video.py`)**：自動讀取 `references/glossary_tw.json` 查核無簡體字與黑名單錯字（如人名誤植），並以 `ffprobe` 確認每支成品為 `yuv420p`、`48000 Hz` 立體聲且無損壞影格。**若本次出現新的錯字，必須立即寫入 `references/glossary_tw.json` 永久固化。**
+3. **實圖抽幀檢視 (`read_file`)**：抽取開頭、章節卡、正片字幕處與片尾截圖實際檢視，確認無豆腐字、無裁切、無錯字，且 `source/` 完全未改動。
