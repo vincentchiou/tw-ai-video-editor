@@ -56,7 +56,7 @@ def verify_srt(srt_path: str, glossary_path: str | None = None) -> list[str]:
     return errors
 
 
-def verify_video(video_path: str) -> list[str]:
+def verify_video(video_path: str, check_silence: bool = False, max_silence_sec: float = 1.5) -> list[str]:
     errors: list[str] = []
     if not os.path.exists(video_path):
         return [f"Video file not found: {video_path}"]
@@ -96,6 +96,21 @@ def verify_video(video_path: str) -> list[str]:
     if dur <= 0:
         errors.append("Video duration is <= 0.")
 
+    if check_silence:
+        import re
+        s_cmd = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-i", video_path,
+            "-af", f"silencedetect=noise=-34dB:d={max_silence_sec}",
+            "-f", "null", "-"
+        ]
+        s_res = subprocess.run(s_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        long_silences = [float(m) for m in re.findall(r"silence_duration:\s*([\d.]+)", s_res.stderr)]
+        if long_silences:
+            errors.append(
+                f"Detected {len(long_silences)} residual silence segment(s) >= {max_silence_sec}s "
+                f"(total {sum(long_silences):.1f}s, max {max(long_silences):.1f}s)."
+            )
+
     return errors
 
 
@@ -103,6 +118,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Verify SRT and/or Video for tw-ai-video-editor")
     parser.add_argument("--srt", help="Path to SRT file")
     parser.add_argument("--video", help="Path to MP4 video file")
+    parser.add_argument("--check-silence", action="store_true", help="Fail if residual silence >= 1.5s is detected")
     parser.add_argument(
         "--glossary",
         default=os.path.join(os.path.dirname(__file__), "..", "references", "glossary_tw.json"),
@@ -117,7 +133,7 @@ def main() -> int:
     if args.srt:
         all_errors.extend(verify_srt(args.srt, args.glossary))
     if args.video:
-        all_errors.extend(verify_video(args.video))
+        all_errors.extend(verify_video(args.video, check_silence=args.check_silence))
 
     if all_errors:
         print("VERIFICATION FAILED:")

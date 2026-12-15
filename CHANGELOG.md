@@ -4,6 +4,17 @@
 
 ---
 
+## [v3.2.0] - 2026-12-15
+
+### Added & Upgraded（11512東商實戰覆盤全面強化）
+- **職責邊界鐵律（嚴禁生成封面圖）**：`tw-ai-video-editor` 專注於影片精剪、字幕、個資模糊與片頭片尾縫合，嚴禁在管線中生成封面或縮圖；所有長片與 Shorts 封面一律交由 `/tw-youtube-seo` 獨家產出。
+- **片頭／章節卡語音完整度鐵律**：卡片總時長必須設為 `max(base_visual_dur, tts_audio_dur + 0.5)`，嚴禁寫死 `5s`／`8.4s` 上限或使用 `-shortest` 截斷配音；縫合前必以 `ffprobe` 驗證 `video_duration >= tts_duration + 0.3s`。
+- **靜音殘留零容忍閘門（`--check-silence`）**：於 `verify_srt_and_video.py` 新增 `--check-silence`，強制檢核主片與成片零個 $\ge 1.5$ 秒空白無聲片段殘留。
+- **細緻化個資與機密畫面模糊（Precision PII Blur）**：升級為「5 秒粗掃 ＋ 1 秒精準定位」＋「精細分區多框遮罩（僅遮蔽頭像、姓名欄、Email 與密碼，完整保留教學主介面與課表清晰）」＋ 高質感高斯毛玻璃（`gblur=sigma=28`）。
+- **先通讀全片再選片 Shorts 鐵律（Stage 4）**：剪輯任何 Shorts 前必先通讀整集完整逐字稿，依四維評分選出 Top 3 高光並寫入 `shorts_plan.md` 後再行精剪，嚴禁盲取開頭或隨機抽段。
+
+---
+
 ## [v3.1.0] - 2026-12-06
 
 ### Added & Upgraded（佛光課程 1205 實戰全盤覆盤）
@@ -26,6 +37,17 @@
 - **波形最低谷精準下刀鐵律**：「AI 定剪哪句，程式定切在哪」，於目標切點 `±0.25s` 尋找波形最低谷下刀並加上 `15–30ms` 音訊淡化，杜絕劈斷氣音與爆音。
 - **三件式 QA 驗收規範**：新增刪除線逐字對比報告、`ffprobe` 串流檢核與實圖抽幀視覺檢查。
 - **9:16 精華 Shorts 與專案資料夾歸檔**：整合 16:9 轉 9:16 品牌包裝直式短片規格，並統一歸檔至 `output/<專案資料夾>/`。
+
+---
+
+## [v3.2.0] - 2026-12-15
+
+### Added & Upgraded（11512東商實戰覆盤全面強化）
+- **職責邊界鐵律（嚴禁生成封面圖）**：`tw-ai-video-editor` 專注於影片精剪、字幕、個資模糊與片頭片尾縫合，嚴禁在管線中生成封面或縮圖；所有長片與 Shorts 封面一律交由 `/tw-youtube-seo` 獨家產出。
+- **片頭／章節卡語音完整度鐵律**：卡片總時長必須設為 `max(base_visual_dur, tts_audio_dur + 0.5)`，嚴禁寫死 `5s`／`8.4s` 上限或使用 `-shortest` 截斷配音；縫合前必以 `ffprobe` 驗證 `video_duration >= tts_duration + 0.3s`。
+- **靜音殘留零容忍閘門（`--check-silence`）**：於 `verify_srt_and_video.py` 新增 `--check-silence`，強制檢核主片與成片零個 $\ge 1.5$ 秒空白無聲片段殘留。
+- **細緻化個資與機密畫面模糊（Precision PII Blur）**：升級為「5 秒粗掃 ＋ 1 秒精準定位」＋「精細分區多框遮罩（僅遮蔽頭像、姓名欄、Email 與密碼，完整保留教學主介面與課表清晰）」＋ 高質感高斯毛玻璃（`gblur=sigma=28`）。
+- **先通讀全片再選片 Shorts 鐵律（Stage 4）**：剪輯任何 Shorts 前必先通讀整集完整逐字稿，依四維評分選出 Top 3 高光並寫入 `shorts_plan.md` 後再行精剪，嚴禁盲取開頭或隨機抽段。
 
 ---
 
@@ -52,6 +74,17 @@
 - **先校對、後燒錄鐵律**：規定在硬燒字幕前先對講者姓名與專有名詞（如 `micro:bit`、`Claude`、`OSEP`）進行逐字稿校對，避免長片返工重編碼。
 - **Windows 中文路徑隔離規範**：所有 FFmpeg 中間處理強制使用純英文 `work/` 相對路徑，最後再以 Python `shutil.copy2()` 輸出為 `output/` 中文檔名，防止 `Illegal byte sequence` 與字幕濾鏡跳脫失敗。
 - **ASR 引擎優先序調整**：明確優先支援 `Breeze-ASR-25` 與 `faster-whisper (CUDA FP16)`，提升 4～5 倍轉錄效率。
+
+---
+
+## [v3.2.0] - 2026-12-15
+
+### Added & Upgraded（11512東商實戰覆盤全面強化）
+- **職責邊界鐵律（嚴禁生成封面圖）**：`tw-ai-video-editor` 專注於影片精剪、字幕、個資模糊與片頭片尾縫合，嚴禁在管線中生成封面或縮圖；所有長片與 Shorts 封面一律交由 `/tw-youtube-seo` 獨家產出。
+- **片頭／章節卡語音完整度鐵律**：卡片總時長必須設為 `max(base_visual_dur, tts_audio_dur + 0.5)`，嚴禁寫死 `5s`／`8.4s` 上限或使用 `-shortest` 截斷配音；縫合前必以 `ffprobe` 驗證 `video_duration >= tts_duration + 0.3s`。
+- **靜音殘留零容忍閘門（`--check-silence`）**：於 `verify_srt_and_video.py` 新增 `--check-silence`，強制檢核主片與成片零個 $\ge 1.5$ 秒空白無聲片段殘留。
+- **細緻化個資與機密畫面模糊（Precision PII Blur）**：升級為「5 秒粗掃 ＋ 1 秒精準定位」＋「精細分區多框遮罩（僅遮蔽頭像、姓名欄、Email 與密碼，完整保留教學主介面與課表清晰）」＋ 高質感高斯毛玻璃（`gblur=sigma=28`）。
+- **先通讀全片再選片 Shorts 鐵律（Stage 4）**：剪輯任何 Shorts 前必先通讀整集完整逐字稿，依四維評分選出 Top 3 高光並寫入 `shorts_plan.md` 後再行精剪，嚴禁盲取開頭或隨機抽段。
 
 ---
 

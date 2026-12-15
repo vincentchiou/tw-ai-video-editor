@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Setup & environment profiler inspired by cursor/plugins/pstack.
-Detects GPU/NVENC, ASR engines, TTS, and Traditional Chinese fonts,
+Detects working hardware encoders, ASR engines, TTS, and Traditional Chinese fonts,
 caching the result to work/env_profile.json so subsequent runs skip probing.
 """
 import argparse
@@ -12,22 +12,45 @@ import subprocess
 import sys
 
 
+PROFILE_VERSION = 2
+VIDEO_ENCODER_OPTIONS = {
+    "h264_qsv": ["-preset", "medium", "-global_quality", "20", "-pix_fmt", "nv12"],
+    "h264_nvenc": ["-preset", "p4", "-cq", "20", "-pix_fmt", "yuv420p"],
+    "libx264": ["-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"],
+}
+
+
+def select_video_encoder(ffmpeg_path: str) -> str:
+    for encoder in ("h264_qsv", "h264_nvenc"):
+        command = [
+            ffmpeg_path, "-nostdin", "-hide_banner", "-v", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30",
+            "-frames:v", "12", "-c:v", encoder, *VIDEO_ENCODER_OPTIONS[encoder],
+            "-f", "null", "-",
+        ]
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0:
+            return encoder
+    return "libx264"
+
+
 def probe_env() -> dict:
+    ffmpeg_path = shutil.which("ffmpeg")
+    encoder = select_video_encoder(ffmpeg_path) if ffmpeg_path else "libx264"
     profile = {
-        "ffmpeg": shutil.which("ffmpeg") is not None,
+        "profile_version": PROFILE_VERSION,
+        "ffmpeg": ffmpeg_path is not None,
         "ffprobe": shutil.which("ffprobe") is not None,
-        "video_encoder": "libx264",
+        "video_encoder": encoder,
+        "video_encoder_args": ["-c:v", encoder, *VIDEO_ENCODER_OPTIONS[encoder]],
         "cuda": False,
         "asr_engine": None,
         "tts_engine": "windows_sapi",
         "tw_fonts": [],
     }
-
-    # Check NVENC
-    if profile["ffmpeg"]:
-        enc = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, errors="ignore")
-        if "h264_nvenc" in enc.stdout:
-            profile["video_encoder"] = "h264_nvenc"
 
     # Check CUDA
     try:
@@ -72,9 +95,10 @@ def main() -> int:
     if not args.refresh and os.path.exists(args.out):
         with open(args.out, "r", encoding="utf-8") as f:
             cached = json.load(f)
-        print(f"Loaded cached env_profile from {args.out}:")
-        print(json.dumps(cached, ensure_ascii=False, indent=2))
-        return 0
+        if cached.get("profile_version") == PROFILE_VERSION:
+            print(f"Loaded cached env_profile from {args.out}:")
+            print(json.dumps(cached, ensure_ascii=False, indent=2))
+            return 0
 
     profile = probe_env()
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
