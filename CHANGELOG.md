@@ -1,5 +1,10 @@
 # Changelog / 更新日誌
 
+## v3.3.0 (2026-12-21)
+- 新增直式 Shorts 字幕防溢位鐵律：強制 `WrapStyle: 0`、每行 `<= 14` 繁體中文字以 `\N` 斷行、`Fontsize: 46`、`MarginL/R: 80`、`MarginV: 460`，並驗證 `-loop 1` 圖層疊加避免靜止影格。
+- 強化 Shorts 高光語意精剪：必須讀取實際逐字稿挑選完整金句起迄之 3 段高光，嚴禁機械式切暖場閒聊或斷頭句。
+- 擴充 `references/glossary_tw.json` 詞庫：`蕭盈璋`、`S4A協會`、`S4A會長`、`OpenSCAD`、`IC Shop`、`OrcaSlicer`、`Thingiverse`、`MakerWorld`、`Fusion 360`、`pstack`、`煉蠱`、`五維多工閉環` 等正名與禁用詞。
+
 所有關於 `tw-ai-video-editor` 的重要變更與實戰覆盤優化皆記錄於此。
 
 ---
