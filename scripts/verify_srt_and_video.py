@@ -11,7 +11,12 @@ import subprocess
 import sys
 
 
-def verify_srt(srt_path: str, glossary_path: str | None = None) -> list[str]:
+def verify_srt(
+    srt_path: str,
+    glossary_path: str | None = None,
+    shorts_max_chars: int | None = None,
+    require_opencc: bool = False,
+) -> list[str]:
     errors: list[str] = []
     if not os.path.exists(srt_path):
         return [f"SRT file not found: {srt_path}"]
@@ -35,6 +40,22 @@ def verify_srt(srt_path: str, glossary_path: str | None = None) -> list[str]:
         for bad in glossary.get("forbidden_terms", []):
             if bad in text:
                 errors.append(f"Forbidden/uncorrected term found in SRT: '{bad}'")
+        for wrong, right in glossary.get("replacements", {}).items():
+            if wrong and wrong != right and wrong in text:
+                errors.append(f"Glossary replacement missed in SRT: '{wrong}' -> should be '{right}'")
+
+    if shorts_max_chars is not None:
+        import re
+        for idx, line in enumerate(text.splitlines(), 1):
+            s = line.strip()
+            if not s or s.isdigit() or "-->" in s:
+                continue
+            for seg in s.split("\\N"):
+                cjk_count = len(re.findall(r"[\u4e00-\u9fff]", seg))
+                if cjk_count > shorts_max_chars:
+                    errors.append(
+                        f"Shorts line {idx} has {cjk_count} CJK chars (> {shorts_max_chars}): '{seg}'"
+                    )
 
     try:
         import opencc
@@ -51,7 +72,11 @@ def verify_srt(srt_path: str, glossary_path: str | None = None) -> list[str]:
                     )
                     break
     except ImportError:
-        pass  # opencc optional if not installed in minimal env
+        msg = "WARNING: opencc not installed; Simplified Chinese check skipped."
+        if require_opencc:
+            errors.append(msg)
+        else:
+            print(msg, file=sys.stderr)
 
     return errors
 
@@ -119,6 +144,8 @@ def main() -> int:
     parser.add_argument("--srt", help="Path to SRT file")
     parser.add_argument("--video", help="Path to MP4 video file")
     parser.add_argument("--check-silence", action="store_true", help="Fail if residual silence >= 1.5s is detected")
+    parser.add_argument("--shorts-max-chars", type=int, help="Enforce max CJK chars per line (e.g. 14 for Shorts)")
+    parser.add_argument("--require-opencc", action="store_true", help="Fail instead of warn if opencc is missing")
     parser.add_argument(
         "--glossary",
         default=os.path.join(os.path.dirname(__file__), "..", "references", "glossary_tw.json"),
@@ -131,7 +158,14 @@ def main() -> int:
 
     all_errors: list[str] = []
     if args.srt:
-        all_errors.extend(verify_srt(args.srt, args.glossary))
+        all_errors.extend(
+            verify_srt(
+                args.srt,
+                args.glossary,
+                shorts_max_chars=args.shorts_max_chars,
+                require_opencc=args.require_opencc,
+            )
+        )
     if args.video:
         all_errors.extend(verify_video(args.video, check_silence=args.check_silence))
 

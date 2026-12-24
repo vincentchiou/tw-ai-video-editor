@@ -1,5 +1,8 @@
 # Changelog / 更新日誌
 
+## v3.3.1 (2026-12-24)
+- **考卷補漏（`verify_srt_and_video.py`）**：新增 `glossary_tw.json` `replacements` 漏替換檢查、`--shorts-max-chars`（強制每行 `<= 14` 字）檢查，以及 `--require-opencc` 旗標（未裝 OpenCC 時改為明確警告而非靜默跳過）。
+
 ## v3.3.0 (2026-12-21)
 - 新增直式 Shorts 字幕防溢位鐵律：強制 `WrapStyle: 0`、每行 `<= 14` 繁體中文字以 `\N` 斷行、`Fontsize: 46`、`MarginL/R: 80`、`MarginV: 460`，並驗證 `-loop 1` 圖層疊加避免靜止影格。
 - 強化 Shorts 高光語意精剪：必須讀取實際逐字稿挑選完整金句起迄之 3 段高光，嚴禁機械式切暖場閒聊或斷頭句。
